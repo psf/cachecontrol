@@ -149,3 +149,26 @@ class Serializer:
             return None
 
         return self.prepare_response(request, cached, body_file)
+
+    def _varies_match(self, request: PreparedRequest, data: bytes) -> bool:
+        """Return False only when a cached v4 entry's Vary headers mismatch request."""
+        prefix = f"cc={self.serde_version},".encode()
+        try:
+            if not data.startswith(prefix):
+                return True
+            cached: Any = msgpack.loads(data[len(prefix) :], raw=False)
+        except Exception:
+            return True
+
+        if not isinstance(cached, Mapping):
+            return True
+
+        vary: Any = cached.get("vary", {})
+        if not isinstance(vary, Mapping) or "*" in vary:
+            return True
+
+        for header, value in vary.items():
+            if request.headers.get(header, None) != value:
+                return False
+
+        return True

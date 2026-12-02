@@ -302,6 +302,20 @@ class CacheController:
 
             return new_headers
 
+    def _purge_matching_entry(
+        self, cache_url: str, request: PreparedRequest, message: str
+    ) -> None:
+        """Delete the cached entry only if it matches the request's Vary headers."""
+        cached_data = self.cache.get(cache_url)
+        if not cached_data:
+            return
+
+        if not self.serializer._varies_match(request, cached_data):
+            return
+
+        logger.debug(message)
+        self.cache.delete(cache_url)
+
     def _cache_set(
         self,
         cache_url: str,
@@ -314,8 +328,9 @@ class CacheController:
         """
         if expires_time is not None and expires_time <= 0:
             # Already stale on arrival
-            logger.debug("Purging cached response: expires in the past")
-            self.cache.delete(cache_url)
+            self._purge_matching_entry(
+                cache_url, request, "Purging cached response: expires in the past"
+            )
             return
 
         if isinstance(self.cache, SeparateBodyBaseCache):
@@ -405,10 +420,10 @@ class CacheController:
         if "no-store" in cc_req:
             no_store = True
             logger.debug('Request header has "no-store"')
-        if no_store and self.cache.get(cache_url):
-            logger.debug('Purging existing cache entry to honor "no-store"')
-            self.cache.delete(cache_url)
         if no_store:
+            self._purge_matching_entry(
+                cache_url, request, 'Purging existing cache entry to honor "no-store"'
+            )
             return
 
         # https://tools.ietf.org/html/rfc7234#section-4.1:

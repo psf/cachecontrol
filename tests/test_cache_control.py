@@ -114,6 +114,73 @@ class TestCacheControllerResponse:
         cc.cache_response(self.req(), resp)
         assert not cc.cache.get(cache_url)
 
+    def test_cache_response_no_store_respects_vary(self):
+        now = time.strftime(TIME_FMT, time.gmtime())
+        cache = DictCache()
+        cc = CacheController(cache)
+
+        json_req = DummyRequest(url=self.url, headers={"Accept": "application/json"})
+        json_resp = DummyResponse(
+            status=200,
+            headers={
+                "Cache-Control": "max-age=3600",
+                "Date": now,
+                "Vary": "Accept",
+            },
+        )
+        cc.cache_response(json_req, json_resp, b"json body")
+
+        xml_req = DummyRequest(url=self.url, headers={"Accept": "application/xml"})
+        xml_resp = DummyResponse(
+            status=200,
+            headers={"Cache-Control": "no-store", "Vary": "Accept"},
+        )
+        cc.cache_response(xml_req, xml_resp, b"xml body")
+
+        cached = cc.cached_request(json_req)
+        assert cached is not False
+        assert cached.read() == b"json body"
+        cached.close()
+
+        # A no-store response for the matching variant still purges it.
+        cc.cache_response(json_req, xml_resp, b"")
+        assert cc.cache.get(cc.cache_url(self.url)) is None
+
+        # A corrupted serialized entry is also purged on no-store.
+        cache.set(cc.cache_url(self.url), b"cc=4,corrupted")
+        cc.cache_response(xml_req, xml_resp, b"")
+        assert cc.cache.get(cc.cache_url(self.url)) is None
+
+    def test_cache_response_stale_expires_respects_vary(self):
+        now = time.time()
+        date_hdr = time.strftime(TIME_FMT, time.gmtime(now))
+        past_hdr = time.strftime(TIME_FMT, time.gmtime(now - 3600))
+        cache = DictCache()
+        cc = CacheController(cache)
+
+        json_req = DummyRequest(url=self.url, headers={"Accept": "application/json"})
+        json_resp = DummyResponse(
+            status=200,
+            headers={
+                "Cache-Control": "max-age=3600",
+                "Date": date_hdr,
+                "Vary": "Accept",
+            },
+        )
+        cc.cache_response(json_req, json_resp, b"json body")
+
+        xml_req = DummyRequest(url=self.url, headers={"Accept": "application/xml"})
+        xml_resp = DummyResponse(
+            status=200,
+            headers={"Date": date_hdr, "Expires": past_hdr, "Vary": "Accept"},
+        )
+        cc.cache_response(xml_req, xml_resp, b"xml body")
+
+        cached = cc.cached_request(json_req)
+        assert cached is not False
+        assert cached.read() == b"json body"
+        cached.close()
+
     def test_cache_control_directives_case_insensitive(self, cc):
         now = time.strftime(TIME_FMT, time.gmtime())
         resp = self.resp({"cache-control": "No-Store, max-age=3600", "date": now})
