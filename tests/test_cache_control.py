@@ -128,6 +128,44 @@ class TestCacheControllerResponse:
 
         assert not cc.cache.set.called
 
+    @pytest.mark.parametrize(
+        "cache_control",
+        ["no-cache", "no-cache, max-age=3600"],
+    )
+    def test_cache_response_no_cache_without_etag_not_cached(self, cc, cache_control):
+        now = time.time()
+        resp = self.resp(
+            {
+                "cache-control": cache_control,
+                "date": time.strftime(TIME_FMT, time.gmtime(now)),
+                "expires": time.strftime(TIME_FMT, time.gmtime(now + 3600)),
+            }
+        )
+        cc.cache_response(self.req(), resp)
+
+        assert not cc.cache.set.called
+
+    def test_cache_response_no_cache_with_etag_requires_revalidation(self):
+        now = time.time()
+        cc = CacheController(DictCache())
+        req = DummyRequest(url=self.url, headers={})
+        resp = DummyResponse(
+            status=200,
+            headers={
+                "cache-control": "no-cache, max-age=3600",
+                "date": time.strftime(TIME_FMT, time.gmtime(now)),
+                "expires": time.strftime(TIME_FMT, time.gmtime(now + 3600)),
+                "ETag": '"v1"',
+            },
+        )
+        cc.cache_response(req, resp, b"body")
+
+        assert not cc.cached_request(req)
+        assert not cc.cached_request(
+            DummyRequest(url=self.url, headers={"Cache-Control": "max-age=3600"})
+        )
+        assert cc.conditional_headers(req) == {"If-None-Match": '"v1"'}
+
     def test_cache_response_expires_in_future(self, cc):
         now = time.time()
         resp = self.resp(
@@ -446,6 +484,18 @@ class TestCacheControlRequest:
         self.c.cache = cache
         r = self.req({})
         assert r == resp
+
+    def test_cache_request_response_no_cache_not_fresh(self):
+        later = time.time() + 86400
+        expires = time.strftime(TIME_FMT, time.gmtime(later))
+        now = time.strftime(TIME_FMT, time.gmtime())
+        resp = Mock(
+            headers={"cache-control": "no-cache", "expires": expires, "date": now},
+            status=200,
+        )
+        self.c.cache = DictCache({self.url: resp})
+        assert not self.req({"cache-control": "max-age=3600"})
+        resp.close.assert_called_once_with()
 
     def test_cache_request_unfresh_expires(self):
         sooner = time.time() - 86400  # GMT - 1 day

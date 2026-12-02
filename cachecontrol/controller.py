@@ -240,6 +240,10 @@ class CacheController:
         # only when neither max-age nor Expires provides an expiration.
         resp_cc = self.parse_cache_control(headers)
 
+        if "no-cache" in resp_cc:
+            logger.debug('Response header has "no-cache", requires validation')
+            return False
+
         # determine freshness
         freshness_lifetime = 0
 
@@ -433,6 +437,12 @@ class CacheController:
             logger.debug(f"etag object cached for {expires_time} seconds")
             logger.debug("Caching due to etag")
             self._cache_set(cache_url, request, response, body, expires_time)
+
+        # Without an ETag to validate against, a no-cache response cannot be
+        # reused without contacting the origin server.
+        elif "no-cache" in cc:
+            logger.debug('Response header has "no-cache"')
+            return
 
         # Add to the cache any permanent redirects. We do this before looking
         # that the Date headers.
