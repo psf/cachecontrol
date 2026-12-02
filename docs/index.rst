@@ -53,7 +53,10 @@ For the impatient, here is how to get started using CacheControl:
   response = cached_sess.get('http://google.com')
 
 
-This uses a thread-safe in-memory dictionary for storage.
+This uses a thread-safe in-memory dictionary for storage. Note that
+``CacheControl`` is a helper function that mounts ``CacheControlAdapter``
+onto ``'http://'`` and ``'https://'`` on ``sess`` (overwriting any
+existing adapters for those prefixes) and returns the same session.
 
 
 Disclaimers

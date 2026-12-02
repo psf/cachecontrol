@@ -70,6 +70,20 @@ class TestSessionActions:
         sess.close()
         assert cache.close.called
 
+    def test_wrapper_mutates_session_and_overwrites_adapters(self):
+        sess = Session()
+        custom_http = mock.Mock()
+        custom_https = mock.Mock()
+        sess.mount("http://", custom_http)
+        sess.mount("https://", custom_https)
+
+        returned = CacheControl(sess)
+
+        assert returned is sess
+        assert isinstance(sess.adapters["http://"], CacheControlAdapter)
+        assert isinstance(sess.adapters["https://"], CacheControlAdapter)
+        assert sess.adapters["http://"] is sess.adapters["https://"]
+
     def test_do_not_leak_response(self, url, sess):
         resp = sess.get(url + "stream", stream=True)
         resp.raise_for_status()

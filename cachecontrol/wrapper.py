@@ -27,6 +27,13 @@ def CacheControl(
     adapter_class: type[CacheControlAdapter] | None = None,
     cacheable_methods: Collection[str] | None = None,
 ) -> requests.Session:
+    """Mount a caching adapter on ``sess`` and return the same session.
+
+    ``CacheControl`` is a helper function that mutates ``sess`` in place by
+    mounting a ``CacheControlAdapter`` for the ``"http://"`` and ``"https://"``
+    prefixes and returning ``sess`` itself. Any adapters previously mounted for
+    ``"http://"`` or ``"https://"`` on ``sess`` are overwritten.
+    """
     cache = DictCache() if cache is None else cache
     adapter_class = adapter_class or CacheControlAdapter
     adapter = adapter_class(

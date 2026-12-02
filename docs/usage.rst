@@ -15,15 +15,15 @@ CacheControl assumes you are using a `requests.Session` for your
 requests. If you are making ad-hoc requests using `requests.get` then
 you probably are not terribly concerned about caching.
 
-There are two way to use CacheControl, via the wrapper and the
-adapter.
+There are two ways to use CacheControl: via the ``CacheControl`` helper
+function or by mounting ``CacheControlAdapter`` directly.
 
 
-Wrapper
-=======
+Helper Function (``CacheControl``)
+==================================
 
-The easiest way to use CacheControl is to utilize the basic
-wrapper. Here is an example: ::
+The easiest way to enable caching on a session is to call the
+``CacheControl`` function. Here is an example: ::
 
   import requests
   import cachecontrol
@@ -32,6 +32,18 @@ wrapper. Here is an example: ::
   resp = sess.get('http://google.com')
 
 This uses the default cache store, a thread safe in-memory dictionary.
+
+``CacheControl`` is a helper function with a CamelCase name. It mutates
+the provided ``requests.Session`` in place by mounting
+``CacheControlAdapter`` for ``'http://'`` and ``'https://'`` and returns
+that same session object.
+
+.. warning::
+
+    Calling ``CacheControl(sess)`` overwrites any adapters already
+    mounted for ``'http://'`` and ``'https://'`` on ``sess``. If you
+    have custom transport adapters mounted on those prefixes, configure
+    or subclass ``CacheControlAdapter`` directly instead.
 
 
 Adapter
@@ -51,16 +63,18 @@ Here is how the adapter works: ::
   resp = sess.get('http://google.com')
 
 
-Under the hood, the wrapper method of using CacheControl mentioned
-above is the same as this example.
+Under the hood, the ``CacheControl`` helper function mentioned above
+mounts a ``CacheControlAdapter`` for ``'http://'`` and ``'https://'``
+and returns the session.
 
 
 Use a Different Cache Store
 ===========================
 
-Both the wrapper and adapter classes allow providing a custom cache
-store object for storing your cached data. Here is an example using
-the provided `FileCache` from CacheControl: ::
+Both the ``CacheControl`` helper function and the
+``CacheControlAdapter`` class allow providing a custom cache store
+object for storing your cached data. Here is an example using the
+provided `FileCache` from CacheControl: ::
 
   import requests
 

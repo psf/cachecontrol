@@ -38,7 +38,10 @@ Quickstart
   response = cached_sess.get('https://google.com')
 
 If the URL contains any caching based headers, it will cache the
-result in a simple dictionary.
+result in a simple dictionary. Note that ``CacheControl`` is a helper
+function that mounts ``CacheControlAdapter`` onto ``"http://"`` and
+``"https://"`` on ``sess`` (overwriting any existing adapters for those
+prefixes) and returns the mutated session.
 
 For more info, check out the docs_
 
