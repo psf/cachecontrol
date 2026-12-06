@@ -10,6 +10,15 @@
 CacheControl comes with a few storage backends for storing your
 cache'd objects.
 
+Storage expiration
+==================
+
+When CacheControl calls ``BaseCache.set()``, it passes ``expires`` as a
+positive lifetime in seconds or ``None`` if it requests no storage
+expiration. ``DictCache``, ``FileCache``, and ``SeparateBodyFileCache``
+ignore this hint. CacheControl checks HTTP freshness independently using
+the stored response headers.
+
 
 DictCache
 =========
@@ -91,6 +100,13 @@ RedisCache
 The `RedisCache` uses a Redis database to store values. The values are
 stored as strings in redis, which means the get, set and delete
 actions are used. It requires the `redis`_ library to be installed.
+
+When calling ``RedisCache.set()`` directly, pass a positive integer for
+the lifetime in seconds or a ``datetime`` for an absolute expiration.
+``RedisCache`` treats a naive ``datetime`` as UTC and honors the offset of
+an aware ``datetime``. It converts the remaining lifetime to whole
+seconds before passing it to Redis. ``None`` and ``0`` store the value
+without a Redis expiration.
 
 .. note::
 

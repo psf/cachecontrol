@@ -23,6 +23,12 @@ class BaseCache:
     def set(
         self, key: str, value: bytes, expires: int | datetime | None = None
     ) -> None:
+        """Store ``value`` under ``key``.
+
+        CacheControl passes ``expires`` as a positive lifetime in seconds or
+        ``None`` if it requests no storage expiration. A backend may ignore
+        the hint or support an absolute expiration as a ``datetime``.
+        """
         raise NotImplementedError()
 
     def delete(self, key: str) -> None:
