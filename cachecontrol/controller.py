@@ -405,7 +405,12 @@ class CacheController:
         if "no-store" in cc_req:
             no_store = True
             logger.debug('Request header has "no-store"')
-        if no_store and self.cache.get(cache_url):
+        stored = self.cache.get(cache_url) if no_store else None
+        if stored is not None and self.serializer.vary_matches(request, stored):
+            # Only purge the stored response when it is the variant this
+            # request selects. An entry stored for different values of
+            # the Vary selecting headers is another variant and a
+            # "no-store" response for this one must not remove it.
             logger.debug('Purging existing cache entry to honor "no-store"')
             self.cache.delete(cache_url)
         if no_store:

@@ -85,6 +85,34 @@ class Serializer:
         data = data[5:]
         return self._loads_v4(request, data, body_file)
 
+    def vary_matches(self, request: PreparedRequest, data: bytes) -> bool:
+        """Whether a stored entry is the variant this request selects.
+
+        Compares the entry's recorded Vary selecting-header values with
+        the request, without constructing the stored response. Entries
+        that cannot be parsed count as matching, so callers fall back to
+        treating the entry as this request's variant.
+        """
+        if not isinstance(data, (bytes, bytearray)):
+            return True
+        if not data.startswith(f"cc={self.serde_version},".encode()):
+            return True
+        try:
+            cached = msgpack.loads(bytes(data[5:]), raw=False)
+        except ValueError:
+            return True
+        if not isinstance(cached, dict):
+            return True
+        vary = cached.get("vary", {})
+        if "*" in vary:
+            # A Vary: * entry can never be served, so it counts as
+            # matching for purge purposes.
+            return True
+        return all(
+            request.headers.get(header, None) == value
+            for header, value in vary.items()
+        )
+
     def prepare_response(
         self,
         request: PreparedRequest,

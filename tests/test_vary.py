@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import time
 from pprint import pprint
 from urllib.parse import urljoin
 
@@ -10,6 +11,8 @@ import requests
 
 from cachecontrol import CacheControl
 from cachecontrol.cache import DictCache
+
+TIME_FMT = "%a, %d %b %Y %H:%M:%S GMT"
 
 
 class TestVary:
@@ -82,3 +85,61 @@ class TestVary:
         # whether or not to use the cached value.
         assert "vary" in r.headers
         assert len(r.headers["vary"].replace(" ", "").split(",")) == 2
+
+
+class TestVaryNoStore:
+    """A no-store response for one variant must not purge another (#173)."""
+
+    url = "http://example.com/data"
+
+    def make_request(self, accept):
+        req = requests.PreparedRequest()
+        req.prepare(method="GET", url=self.url, headers={"Accept": accept})
+        return req
+
+    def make_response(self, body, cache_control):
+        from io import BytesIO
+
+        from urllib3 import HTTPResponse
+
+        now = time.strftime(TIME_FMT, time.gmtime())
+        headers = {"Date": now, "Vary": "Accept", "Cache-Control": cache_control}
+        return HTTPResponse(
+            body=BytesIO(body), preload_content=False, status=200, headers=headers
+        )
+
+    def test_no_store_other_variant_keeps_cached_variant(self):
+        from cachecontrol import CacheController
+
+        cache = DictCache()
+        controller = CacheController(cache)
+        controller.cache_response(
+            self.make_request("application/json"),
+            self.make_response(b"json", "max-age=3600"),
+            body=b"json",
+        )
+        assert cache.get(self.url) is not None
+
+        controller.cache_response(
+            self.make_request("text/html"),
+            self.make_response(b"html", "no-store"),
+            body=b"html",
+        )
+        assert cache.get(self.url) is not None
+
+    def test_no_store_same_variant_purges(self):
+        from cachecontrol import CacheController
+
+        cache = DictCache()
+        controller = CacheController(cache)
+        controller.cache_response(
+            self.make_request("application/json"),
+            self.make_response(b"json", "max-age=3600"),
+            body=b"json",
+        )
+        controller.cache_response(
+            self.make_request("application/json"),
+            self.make_response(b"json2", "no-store"),
+            body=b"json2",
+        )
+        assert cache.get(self.url) is None
