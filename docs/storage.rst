@@ -11,6 +11,22 @@ CacheControl comes with a few storage backends for storing your
 cache'd objects.
 
 
+Expiration
+==========
+
+When the cache controller calls ``BaseCache.set(key, value, expires=...)``,
+it passes a positive integer lifetime in seconds, or ``None`` if it does not
+supply a storage expiration. The integer is a duration, not a Unix timestamp
+or a raw HTTP ``Expires`` header.
+
+``RedisCache`` uses that duration as a key TTL. When called directly, it
+also accepts an absolute ``datetime``: it treats naive datetimes as UTC and
+uses the offset of timezone-aware datetimes when calculating the TTL.
+``DictCache``, ``FileCache``, and ``SeparateBodyFileCache`` do not expire stored
+entries based on this argument. The cache controller still checks HTTP
+freshness independently when reading a stored response.
+
+
 DictCache
 =========
 
