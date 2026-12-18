@@ -123,7 +123,12 @@ class CacheController:
                 continue
 
             if not typ or not required:
-                retval[directive] = None
+                # no-cache and private can name specific fields, e.g.
+                # no-cache="Set-Cookie". That form only applies to those
+                # fields rather than the whole response, and we don't
+                # track individual fields, so only record the bare form.
+                if directive not in ("no-cache", "private") or len(parts) == 1:
+                    retval[directive] = None
             if typ:
                 try:
                     retval[directive] = typ(parts[1].strip())
@@ -239,6 +244,12 @@ class CacheController:
         # expiration to take precedence. The redirect fallback below is used
         # only when neither max-age nor Expires provides an expiration.
         resp_cc = self.parse_cache_control(headers)
+
+        # A no-cache response has to be revalidated before it can be
+        # used, however fresh it otherwise looks.
+        if "no-cache" in resp_cc:
+            logger.debug('Response header has "no-cache", revalidation required')
+            return False
 
         # determine freshness
         freshness_lifetime = 0

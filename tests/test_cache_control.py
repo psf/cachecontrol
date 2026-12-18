@@ -416,6 +416,33 @@ class TestCacheControlRequest:
         assert r == resp
         resp.close.assert_not_called()
 
+    def test_cache_request_response_no_cache(self):
+        # A no-cache response must be revalidated, even with a max-age
+        # that would otherwise make it fresh.
+        now = time.strftime(TIME_FMT, time.gmtime())
+        resp = Mock(
+            headers={"cache-control": "no-cache, max-age=3600", "date": now},
+            status=200,
+        )
+        self.c.cache = DictCache({self.url: resp})
+        r = self.req({})
+        assert not r
+
+    def test_cache_request_response_no_cache_with_field_names(self):
+        # no-cache naming specific fields doesn't stop the rest of the
+        # response from being served fresh.
+        now = time.strftime(TIME_FMT, time.gmtime())
+        resp = Mock(
+            headers={
+                "cache-control": 'no-cache="Set-Cookie", max-age=3600',
+                "date": now,
+            },
+            status=200,
+        )
+        self.c.cache = DictCache({self.url: resp})
+        r = self.req({})
+        assert r == resp
+
     def test_cache_request_unfresh_max_age(self):
         earlier = time.time() - 3700  # epoch - 1h01m40s
         now = time.strftime(TIME_FMT, time.gmtime(earlier))
