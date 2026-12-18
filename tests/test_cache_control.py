@@ -437,6 +437,33 @@ class TestCacheControlRequest:
         r = self.req({})
         assert not r
 
+    def test_cache_request_max_age_does_not_extend_freshness(self):
+        # The response went stale after 10 seconds, so a client asking
+        # for max-age=3600 must not be served it as if it were fresh.
+        earlier = time.time() - 500
+        date = time.strftime(TIME_FMT, time.gmtime(earlier))
+        resp = Mock(headers={"cache-control": "max-age=10", "date": date}, status=200)
+        self.c.cache = DictCache({self.url: resp})
+        r = self.req({"cache-control": "max-age=3600"})
+        assert not r
+
+    def test_cache_request_max_age_limits_freshness(self):
+        # The response is still fresh, but older than the client allows.
+        earlier = time.time() - 500
+        date = time.strftime(TIME_FMT, time.gmtime(earlier))
+        resp = Mock(headers={"cache-control": "max-age=3600", "date": date}, status=200)
+        self.c.cache = DictCache({self.url: resp})
+        r = self.req({"cache-control": "max-age=60"})
+        assert not r
+
+    def test_cache_request_max_age_limits_permanent_redirect(self):
+        earlier = time.time() - 3600
+        date = time.strftime(TIME_FMT, time.gmtime(earlier))
+        resp = Mock(headers={"date": date}, status=301)
+        self.c.cache = DictCache({self.url: resp})
+        r = self.req({"cache-control": "max-age=60"})
+        assert not r
+
     def test_cache_request_fresh_expires(self):
         later = time.time() + 86400  # GMT + 1 day
         expires = time.strftime(TIME_FMT, time.gmtime(later))

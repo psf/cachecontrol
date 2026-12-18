@@ -260,14 +260,18 @@ class CacheController:
         # Permanent redirects are heuristically cacheable when the response
         # does not provide an explicit freshness lifetime.
         elif int(resp.status) in PERMANENT_REDIRECT_STATUSES:
+            max_age = request_cc.get("max-age")
+            if max_age is not None and current_age > max_age:
+                return False
             logger.debug("Returning cached permanent redirect response")
             return True
 
-        # Determine if we are setting freshness limit in the
-        # request. Note, this overrides what was in the response.
+        # A max-age in the request limits how old a response the client
+        # is willing to accept. It can shorten the freshness lifetime
+        # from the response, but never extend it.
         max_age = request_cc.get("max-age")
         if max_age is not None:
-            freshness_lifetime = max_age
+            freshness_lifetime = min(freshness_lifetime, max_age)
             logger.debug(
                 "Freshness lifetime from request max-age: %i", freshness_lifetime
             )
