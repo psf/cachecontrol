@@ -321,21 +321,44 @@ class CacheController:
         if isinstance(self.cache, SeparateBodyBaseCache):
             # We pass in the body separately; just put a placeholder empty
             # string in the metadata.
-            self.cache.set(
+            self._set_in_cache(
                 cache_url,
                 self.serializer.dumps(request, response, b""),
-                expires=expires_time,
+                expires_time,
             )
             # body is None can happen when, for example, we're only updating
             # headers, as is the case in update_cached_response().
             if body is not None:
                 self.cache.set_body(cache_url, body)
         else:
-            self.cache.set(
+            self._set_in_cache(
                 cache_url,
                 self.serializer.dumps(request, response, body),
-                expires=expires_time,
+                expires_time,
             )
+
+    def _set_in_cache(
+        self, cache_url: str, value: bytes, expires_time: int | None
+    ) -> None:
+        """Store a value, tolerating caches written before ``expires``.
+
+        The ``expires`` argument was added to the cache interface in
+        0.12.7; custom caches that still implement the older
+        ``set(key, value)`` signature raise TypeError for it, which used
+        to abort caching the response entirely. Fall back to storing
+        without an expiry for those caches.
+        """
+        try:
+            self.cache.set(cache_url, value, expires=expires_time)
+        except TypeError as e:
+            if "expires" not in str(e):
+                raise
+            logger.debug(
+                "Cache %r does not accept an expires argument, "
+                "storing without expiry",
+                self.cache,
+            )
+            self.cache.set(cache_url, value)
 
     def cache_response(
         self,

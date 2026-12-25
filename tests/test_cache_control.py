@@ -79,6 +79,37 @@ class TestCacheControllerResponse:
 
         assert not cc.cache.set.called
 
+    def test_cache_response_with_pre_expires_cache(self):
+        # Custom caches written before the expires argument was added to
+        # BaseCache.set() only accept (key, value). Storing a response
+        # must fall back to that signature instead of raising TypeError.
+        class OldStyleCache:
+            def __init__(self):
+                self.store = {}
+
+            def get(self, key):
+                return self.store.get(key)
+
+            def set(self, key, value):
+                self.store[key] = value
+
+            def delete(self, key):
+                self.store.pop(key, None)
+
+            def close(self):
+                pass
+
+        cache = OldStyleCache()
+        controller = CacheController(cache, serializer=NullSerializer())
+        now = time.strftime(TIME_FMT, time.gmtime())
+        req = DummyRequest(self.url, {})
+        resp = DummyResponse(
+            200, {"cache-control": "max-age=3600", "date": now}
+        )
+        controller.cache_response(req, resp, b"testing")
+
+        assert self.url in cache.store
+
     def test_cache_response_no_cache_control(self, cc):
         resp = self.resp()
         cc.cache_response(self.req(), resp)
