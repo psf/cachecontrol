@@ -382,8 +382,12 @@ class CacheController:
         # Content-Length is valid then we can check to see if the body we've
         # been given matches the expected size, and if it doesn't we'll just
         # skip trying to cache it.
+        # HEAD responses are an exception: they carry the Content-Length of
+        # the corresponding GET response but never a body, so the empty body
+        # is expected and must not keep the response out of the cache.
         if (
             body is not None
+            and getattr(request, "method", None) != "HEAD"
             and "content-length" in response_headers
             and response_headers["content-length"].isdigit()
             and int(response_headers["content-length"]) != len(body)

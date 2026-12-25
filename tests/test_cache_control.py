@@ -79,6 +79,20 @@ class TestCacheControllerResponse:
 
         assert not cc.cache.set.called
 
+    def test_cache_head_response_with_content_length(self, cc):
+        # A HEAD response has no body, but its Content-Length is the
+        # length of the corresponding GET response. That mismatch must
+        # not keep the response out of the cache.
+        now = time.strftime(TIME_FMT, time.gmtime())
+        resp = self.resp(
+            {"cache-control": "max-age=3600", "date": now, "Content-Length": "5"}
+        )
+        req = self.req()
+        req.method = "HEAD"
+        cc.cache_response(req, resp, b"")
+
+        assert cc.cache.set.called
+
     def test_cache_response_no_cache_control(self, cc):
         resp = self.resp()
         cc.cache_response(self.req(), resp)
