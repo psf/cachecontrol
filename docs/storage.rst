@@ -118,6 +118,25 @@ Here is an example using a `RedisCache`: ::
 This is primarily a proof of concept, so please file bugs if there is
 a better method for utilizing redis as a cache.
 
+Expiration hints
+================
+
+The optional ``expires`` argument of ``BaseCache.set(key, value, expires=None)``
+is a hint to the storage backend. CacheControl's controller passes a
+positive integer lifetime in seconds (for example, ``3600`` for one hour),
+not a Unix timestamp. It passes ``None`` when it does not specify a storage
+expiration.
+
+``RedisCache`` uses that lifetime as a Redis TTL. Direct calls to
+``RedisCache.set()`` also accept an absolute ``datetime``: aware datetimes
+use their timezone offset, while naive datetimes are interpreted as UTC.
+With ``expires=None``, Redis stores the value without a TTL.
+
+``DictCache``, ``FileCache``, and ``SeparateBodyFileCache`` accept but ignore
+the expiration hint. The controller still applies HTTP freshness and
+revalidation rules when a cached response is requested. Storage
+expiration is therefore distinct from HTTP response freshness.
+
 Third-Party Cache Providers
 ===========================
 
