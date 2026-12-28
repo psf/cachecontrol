@@ -23,6 +23,12 @@ class BaseCache:
     def set(
         self, key: str, value: bytes, expires: int | datetime | None = None
     ) -> None:
+        """Store a value with an optional backend expiration hint.
+
+        The controller passes a lifetime in seconds (not a Unix timestamp),
+        or None when no expiration is specified. RedisCache also accepts an
+        absolute datetime. DictCache and the file caches ignore this hint.
+        """
         raise NotImplementedError()
 
     def delete(self, key: str) -> None:
