@@ -177,6 +177,25 @@ class TestCacheControllerResponse:
 
         assert cc.cache.get(self.url) is None
 
+    @pytest.mark.parametrize("max_age", ["0", "-10"])
+    def test_cache_response_non_positive_max_age_overrides_expires_and_purges(
+        self, max_age
+    ):
+        now = time.time()
+        cache = DictCache({self.url: b"stale"})
+        cc = CacheController(cache, serializer=Mock())
+
+        resp = self.resp(
+            {
+                "date": time.strftime(TIME_FMT, time.gmtime(now)),
+                "cache-control": f"max-age={max_age}",
+                "expires": time.strftime(TIME_FMT, time.gmtime(now + 3600)),
+            }
+        )
+        cc.cache_response(self.req(), resp, b"fresh")
+
+        assert cc.cache.get(self.url) is None
+
     @pytest.mark.parametrize("expires_time", [0, -1, -3600])
     def test_cache_set_never_passes_non_positive_expires(self, cc, expires_time):
         """``_cache_set`` is the only chokepoint into ``BaseCache.set``.

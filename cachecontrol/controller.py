@@ -448,10 +448,12 @@ class CacheController:
             if time_tuple is None:
                 return
             date = calendar.timegm(time_tuple[:6])
-            # cache when there is a max-age > 0
+            # RFC 9111 §4.2.2: max-age takes precedence over Expires, and a
+            # non-positive max-age must purge any existing entry instead of
+            # falling through to Expires.
             max_age = cc.get("max-age")
-            if max_age is not None and max_age > 0:
-                logger.debug("Caching b/c date exists and max-age > 0")
+            if max_age is not None:
+                logger.debug("Caching b/c date exists and max-age=%s", max_age)
                 expires_time = max_age
                 self._cache_set(
                     cache_url,
