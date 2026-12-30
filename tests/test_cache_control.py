@@ -416,6 +416,25 @@ class TestCacheControlRequest:
         assert r == resp
         resp.close.assert_not_called()
 
+    def test_cache_request_response_no_cache_with_max_age(self):
+        # RFC 9111 section 5.2.2.4: a response "no-cache" directive
+        # requires validation before reuse, even with a fresh max-age.
+        now = time.strftime(TIME_FMT, time.gmtime())
+        resp = Mock(
+            headers={
+                "cache-control": "no-cache, max-age=3600",
+                "date": now,
+                "ETag": '"cached"',
+            },
+            status=200,
+        )
+        self.c.cache = DictCache({self.url: resp})
+        r = self.req({})
+        assert not r
+        resp.close.assert_called_once_with()
+        # The entry stays cached so it can be revalidated by ETag.
+        assert self.c.cache.get(self.url) is resp
+
     def test_cache_request_unfresh_max_age(self):
         earlier = time.time() - 3700  # epoch - 1h01m40s
         now = time.strftime(TIME_FMT, time.gmtime(earlier))
