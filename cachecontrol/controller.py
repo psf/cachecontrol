@@ -240,6 +240,16 @@ class CacheController:
         # only when neither max-age nor Expires provides an expiration.
         resp_cc = self.parse_cache_control(headers)
 
+        # RFC 9111 section 5.2.2.4: a response "no-cache" directive
+        # means the stored response must not be used to satisfy a
+        # request without successful validation, even when it also
+        # carries an explicit freshness lifetime (max-age/Expires).
+        # Returning False here keeps an ETag entry available for the
+        # conditional revalidation request.
+        if "no-cache" in resp_cc:
+            logger.debug('Response header has "no-cache", revalidation required')
+            return False
+
         # determine freshness
         freshness_lifetime = 0
 
